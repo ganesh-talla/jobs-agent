@@ -73,7 +73,7 @@ async def upload_resume(
     out_path.write_bytes(content)
 
     rel_path = str(out_path.relative_to(settings.repo_root.resolve()))
-    now = dt.datetime.utcnow()
+    now = dt.datetime.now(dt.UTC)
 
     # Upsert single row (id=1)
     row = db.scalars(select(UploadedResume).where(UploadedResume.id == 1)).first()

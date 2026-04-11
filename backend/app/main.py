@@ -5,12 +5,12 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from alembic.config import Config
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 
 from alembic import command
-from alembic.config import Config
 from app.config import get_settings
 from app.deps import verify_optional_api_token
 from app.logging_setup import configure_logging

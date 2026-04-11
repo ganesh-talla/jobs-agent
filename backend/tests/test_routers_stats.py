@@ -62,7 +62,7 @@ def test_stats_today_count(client, db_session):
 
 
 def test_stats_excludes_old_from_today(client, db_session):
-    old_date = dt.datetime.utcnow() - dt.timedelta(days=5)
+    old_date = dt.datetime.now(dt.UTC).replace(tzinfo=None) - dt.timedelta(days=5)
     _add_usage(db_session, created_at=old_date)
 
     resp = client.get("/api/stats")
@@ -99,6 +99,6 @@ def test_stats_by_day_contains_14_days(client, db_session):
     data = resp.json()
     assert len(data["by_day"]) == 14
     # Today's bucket should have a call
-    today = dt.datetime.utcnow().date().isoformat()
+    today = dt.datetime.now(dt.UTC).date().isoformat()
     today_bucket = next(d for d in data["by_day"] if d["date"] == today)
     assert today_bucket["calls"] == 1

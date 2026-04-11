@@ -51,11 +51,12 @@ def _summarise(rows: list[Any]) -> UsageSummary:
 def get_stats(db: Session = Depends(get_db)) -> Any:
     all_rows = list(db.scalars(select(TokenUsage).order_by(TokenUsage.created_at)).all())
 
-    today_utc = dt.datetime.utcnow().date()
+    now_utc = dt.datetime.now(dt.UTC).replace(tzinfo=None)
+    today_utc = now_utc.date()
     today_rows = [r for r in all_rows if r.created_at.date() == today_utc]
 
     # Per-day buckets for last 14 days
-    cutoff = dt.datetime.utcnow() - dt.timedelta(days=13)
+    cutoff = now_utc - dt.timedelta(days=13)
     recent = [r for r in all_rows if r.created_at >= cutoff]
     by_day_map: dict[str, list] = defaultdict(list)
     for r in recent:
@@ -63,7 +64,7 @@ def get_stats(db: Session = Depends(get_db)) -> Any:
 
     by_day: list[DayUsage] = []
     for i in range(14):
-        d = (dt.datetime.utcnow() - dt.timedelta(days=13 - i)).date().isoformat()
+        d = (now_utc - dt.timedelta(days=13 - i)).date().isoformat()
         rows = by_day_map.get(d, [])
         by_day.append(
             DayUsage(
