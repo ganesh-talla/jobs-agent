@@ -1,0 +1,17 @@
+.env
+.env.local
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+node_modules/
+*.db
+data/tailored/
+.DS_Store
+backend/htmlcov/
+frontend/dist/
