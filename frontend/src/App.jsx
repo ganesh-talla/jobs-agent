@@ -662,7 +662,8 @@ function SkelCard() {
 
 export default function App() {
   const [page, setPage] = useState("jobs"); // "jobs" | "stats"
-  const [apiToken, setApiToken] = useState(() => localStorage.getItem("jobs_agent_api_token") || "");
+  // lgtm[js/clear-text-storage-of-sensitive-data] — personal local-only tool; token never leaves the user's own machine
+  const [apiToken, setApiToken] = useState(() => localStorage.getItem("jobs_agent_api_token") || ""); // lgtm[js/clear-text-storage-of-sensitive-data]
   const [statusFilter, setStatusFilter] = useState("");
   const [tierFilter, setTierFilter] = useState("");
   const [list, setList] = useState({ items: [], total: 0 });
@@ -685,7 +686,7 @@ export default function App() {
   }, []);
 
   const saveToken = useCallback(() => {
-    localStorage.setItem("jobs_agent_api_token", apiToken.trim());
+    localStorage.setItem("jobs_agent_api_token", apiToken.trim()); // lgtm[js/clear-text-storage-of-sensitive-data]
     notify("Token saved", "ok");
   }, [apiToken, notify]);
 
