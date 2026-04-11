@@ -33,8 +33,7 @@ jobs:
         run: pip install pip-audit==2.9.0
 
       - name: Audit Python dependencies
-        run: pip-audit -r requirements.txt --output-format json -o pip-audit-report.json
-        continue-on-error: true   # upload report even on findings
+        run: pip-audit -r requirements.txt --format json 2>/dev/null > pip-audit-report.json || true
 
       - name: Show audit results
         run: pip-audit -r requirements.txt || true
