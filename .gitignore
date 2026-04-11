@@ -12,6 +12,7 @@ dist/
 node_modules/
 *.db
 data/tailored/
+data/resumes/
 .DS_Store
 backend/htmlcov/
 frontend/dist/

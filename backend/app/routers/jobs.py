@@ -3,16 +3,22 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel as _BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import Application, Job, JobScore, ResumeVersion
+from app.models import Application, Job, JobScore, ResumeVersion, TokenUsage
 from app.schemas import JobBulkCreate, JobCreate, JobListOut, JobOut, JobScoreOut, JobUpdate, ResumeVersionOut
+
+
+class _NoteBody(_BaseModel):
+    note: Optional[str] = None
 from app.services import llm as llm_service
+from app.services.llm import get_llm_config
 from app.services.paths import ensure_tailored_dir, tailored_resume_path
 from app.services.resume_io import read_base_resume_text
 
@@ -154,7 +160,7 @@ def list_jobs(
 
 
 @router.post("/{job_id}/score", response_model=JobOut)
-def score_job(job_id: int, db: Session = Depends(get_db)) -> Any:
+def score_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Session = Depends(get_db)) -> Any:
     settings = get_settings()
     stmt = (
         select(Job)
@@ -165,13 +171,15 @@ def score_job(job_id: int, db: Session = Depends(get_db)) -> Any:
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     try:
-        base_md = read_base_resume_text(settings)
-        score_json, model_id, prompt_hash = llm_service.score_match(
-            settings,
+        llm_cfg = get_llm_config(settings, db)
+        base_md = read_base_resume_text(settings, db)
+        score_json, model_id, prompt_hash, token_counts = llm_service.score_match(
+            llm_cfg,
             base_resume_markdown=base_md,
             job_description=job.jd_text,
             job_title=job.title,
             company=job.company,
+            note=body.note,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -185,6 +193,12 @@ def score_job(job_id: int, db: Session = Depends(get_db)) -> Any:
         prompt_hash=prompt_hash,
     )
     db.add(row)
+    db.add(TokenUsage(
+        job_id=job.id, operation="score", model_id=model_id,
+        prompt_tokens=token_counts.get("prompt_tokens"),
+        completion_tokens=token_counts.get("completion_tokens"),
+        total_tokens=token_counts.get("total_tokens"),
+    ))
     job.status = "tiered"
     if job.application:
         job.application.status = "tiered"
@@ -200,7 +214,7 @@ def score_job(job_id: int, db: Session = Depends(get_db)) -> Any:
 
 
 @router.post("/{job_id}/tailor", response_model=JobOut)
-def tailor_job(job_id: int, db: Session = Depends(get_db)) -> Any:
+def tailor_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Session = Depends(get_db)) -> Any:
     settings = get_settings()
     stmt = (
         select(Job)
@@ -214,15 +228,17 @@ def tailor_job(job_id: int, db: Session = Depends(get_db)) -> Any:
     if not ls:
         raise HTTPException(status_code=400, detail="Score the job first (POST /jobs/{id}/score)")
     try:
-        base_md = read_base_resume_text(settings)
-        md, model_id, prompt_hash = llm_service.tailor_resume_markdown(
-            settings,
+        llm_cfg = get_llm_config(settings, db)
+        base_md = read_base_resume_text(settings, db)
+        md, model_id, prompt_hash, token_counts = llm_service.tailor_resume_markdown(
+            llm_cfg,
             base_resume_markdown=base_md,
             job_description=job.jd_text,
             job_title=job.title,
             company=job.company,
             tier=ls.tier,
             tier_rationale=str(ls.score_json.get("rationale", "")),
+            note=body.note,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -241,6 +257,12 @@ def tailor_job(job_id: int, db: Session = Depends(get_db)) -> Any:
         prompt_hash=prompt_hash,
     )
     db.add(rv)
+    db.add(TokenUsage(
+        job_id=job.id, operation="tailor", model_id=model_id,
+        prompt_tokens=token_counts.get("prompt_tokens"),
+        completion_tokens=token_counts.get("completion_tokens"),
+        total_tokens=token_counts.get("total_tokens"),
+    ))
     db.flush()
     job.status = "tailored"
     if job.application:
@@ -278,6 +300,73 @@ def download_tailored_resume(job_id: int, db: Session = Depends(get_db)) -> File
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Tailored file missing on disk")
     return FileResponse(path, media_type="text/markdown; charset=utf-8", filename=path.name)
+
+
+@router.get("/{job_id}/tailored-pdf")
+def download_tailored_pdf(job_id: int, db: Session = Depends(get_db)) -> Response:
+    stmt = (
+        select(Job)
+        .where(Job.id == job_id)
+        .options(selectinload(Job.resume_versions), selectinload(Job.application), selectinload(Job.scores))
+    )
+    job = db.scalars(stmt).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    tailored = [r for r in job.resume_versions if r.kind == "tailored"]
+    if not tailored:
+        raise HTTPException(status_code=404, detail="No tailored resume for this job")
+    latest = max(tailored, key=lambda r: (r.created_at, r.id))
+    settings = get_settings()
+    md_path = (settings.repo_root / latest.storage_path).resolve()
+    root = settings.repo_root.resolve()
+    md_path.relative_to(root)   # security: ensure path stays inside repo root
+    if not md_path.is_file():
+        raise HTTPException(status_code=404, detail="Tailored file missing on disk")
+    md_text = md_path.read_text(encoding="utf-8")
+    from app.services.pdf_render import markdown_to_pdf
+    try:
+        pdf_bytes = markdown_to_pdf(md_text)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"PDF generation failed: {exc}") from exc
+    filename = md_path.stem + ".pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{job_id}/tailored-docx")
+def download_tailored_docx(job_id: int, db: Session = Depends(get_db)) -> Response:
+    stmt = (
+        select(Job)
+        .where(Job.id == job_id)
+        .options(selectinload(Job.resume_versions), selectinload(Job.application), selectinload(Job.scores))
+    )
+    job = db.scalars(stmt).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    tailored = [r for r in job.resume_versions if r.kind == "tailored"]
+    if not tailored:
+        raise HTTPException(status_code=404, detail="No tailored resume for this job")
+    latest = max(tailored, key=lambda r: (r.created_at, r.id))
+    settings = get_settings()
+    md_path = (settings.repo_root / latest.storage_path).resolve()
+    md_path.relative_to(settings.repo_root.resolve())   # security check
+    if not md_path.is_file():
+        raise HTTPException(status_code=404, detail="Tailored file missing on disk")
+    md_text = md_path.read_text(encoding="utf-8")
+    from app.services.word_render import markdown_to_docx
+    try:
+        docx_bytes = markdown_to_docx(md_text)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Word generation failed: {exc}") from exc
+    filename = md_path.stem + ".docx"
+    return Response(
+        content=docx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{job_id}", response_model=JobOut)

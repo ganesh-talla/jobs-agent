@@ -14,7 +14,7 @@ from starlette.requests import Request
 from app.config import get_settings
 from app.deps import verify_optional_api_token
 from app.logging_setup import configure_logging
-from app.routers import jobs
+from app.routers import jobs, model_config, resume, stats
 
 _settings_init = get_settings()
 configure_logging(level=getattr(logging, _settings_init.log_level.upper(), logging.INFO))
@@ -73,3 +73,6 @@ def health() -> dict[str, str]:
 
 
 app.include_router(jobs.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])
+app.include_router(stats.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])
+app.include_router(model_config.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])
+app.include_router(resume.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])

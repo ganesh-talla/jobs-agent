@@ -64,6 +64,47 @@ class ResumeVersion(Base):
     job: Mapped[Optional["Job"]] = relationship(back_populates="resume_versions")
 
 
+class ModelConfig(Base):
+    """Single-row table (id=1) storing the active LLM provider config."""
+
+    __tablename__ = "model_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), default="openai")  # openai | anthropic | ollama
+    api_key: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    base_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    model_name: Mapped[str] = mapped_column(String(128), default="gpt-4o-mini")
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TokenUsage(Base):
+    __tablename__ = "token_usage"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    job_id: Mapped[Optional[int]] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True)
+    operation: Mapped[str] = mapped_column(String(32))  # "score" | "tailor"
+    model_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    prompt_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    completion_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    total_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class UploadedResume(Base):
+    """Single-row table (id=1) — the user's active uploaded base resume."""
+
+    __tablename__ = "uploaded_resumes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)  # always 1
+    filename: Mapped[str] = mapped_column(String(255))
+    storage_path: Mapped[str] = mapped_column(String(1024))
+    extracted_text: Mapped[str] = mapped_column(Text)
+    char_count: Mapped[int] = mapped_column(Integer, default=0)
+    uploaded_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class Application(Base):
     """1:1 tracking row per job for notes and tailored resume pointer."""
 
