@@ -5,12 +5,12 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from alembic import command
-from alembic.config import Config
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 
+from alembic import command
+from alembic.config import Config
 from app.config import get_settings
 from app.deps import verify_optional_api_token
 from app.logging_setup import configure_logging
@@ -52,7 +52,9 @@ async def log_requests(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     ms = (time.perf_counter() - start) * 1000
-    logger.info("http | %s %s | %s | %.1fms", request.method, request.url.path, response.status_code, ms)
+    logger.info(
+        "http | %s %s | %s | %.1fms", request.method, request.url.path, response.status_code, ms
+    )
     return response
 
 
@@ -74,5 +76,7 @@ def health() -> dict[str, str]:
 
 app.include_router(jobs.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])
 app.include_router(stats.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])
-app.include_router(model_config.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])
+app.include_router(
+    model_config.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)]
+)
 app.include_router(resume.router, prefix="/api", dependencies=[Depends(verify_optional_api_token)])

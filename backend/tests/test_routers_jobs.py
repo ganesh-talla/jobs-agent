@@ -1,10 +1,9 @@
 """Tests for /api/jobs/* endpoints."""
+
 from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import patch
-
-import pytest
 
 from tests.conftest import (
     MOCK_SCORE_RESULT,
@@ -31,6 +30,7 @@ def _score_patches():
 
 # ── Create / Read ─────────────────────────────────────────────────────────────
 
+
 def test_create_job(client, job_payload):
     resp = client.post("/api/jobs", json=job_payload)
     assert resp.status_code == 200
@@ -45,11 +45,14 @@ def test_create_job(client, job_payload):
 
 def test_create_job_minimal_fields(client):
     """Only required fields — optional ones default to None."""
-    resp = client.post("/api/jobs", json={
-        "company": "Beta Inc",
-        "title": "Engineer",
-        "jd_text": "Some JD",
-    })
+    resp = client.post(
+        "/api/jobs",
+        json={
+            "company": "Beta Inc",
+            "title": "Engineer",
+            "jd_text": "Some JD",
+        },
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert data["location"] is None
@@ -115,6 +118,7 @@ def test_get_job_not_found(client):
 
 # ── Update ────────────────────────────────────────────────────────────────────
 
+
 def test_update_job_status(client, created_job):
     resp = client.patch(f"/api/jobs/{created_job['id']}", json={"status": "applied"})
     assert resp.status_code == 200
@@ -133,6 +137,7 @@ def test_update_job_not_found(client):
 
 
 # ── Score ─────────────────────────────────────────────────────────────────────
+
 
 def test_score_job(client, created_job):
     with (
@@ -154,7 +159,9 @@ def test_score_job_with_note(client, created_job):
     with (
         patch("app.routers.jobs.get_llm_config", return_value=_mock_llm_config()),
         patch("app.routers.jobs.read_base_resume_text", return_value="# Resume"),
-        patch("app.routers.jobs.llm_service.score_match", return_value=MOCK_SCORE_RESULT) as mock_score,
+        patch(
+            "app.routers.jobs.llm_service.score_match", return_value=MOCK_SCORE_RESULT
+        ) as mock_score,
     ):
         resp = client.post(
             f"/api/jobs/{created_job['id']}/score",
@@ -188,7 +195,9 @@ def test_score_job_missing_api_key_raises_400(client, created_job):
     with (
         patch("app.routers.jobs.get_llm_config", return_value=_mock_llm_config()),
         patch("app.routers.jobs.read_base_resume_text", return_value="# Resume"),
-        patch("app.routers.jobs.llm_service.score_match", side_effect=ValueError("API key is not set")),
+        patch(
+            "app.routers.jobs.llm_service.score_match", side_effect=ValueError("API key is not set")
+        ),
     ):
         resp = client.post(f"/api/jobs/{created_job['id']}/score", json={})
 
@@ -197,12 +206,15 @@ def test_score_job_missing_api_key_raises_400(client, created_job):
 
 # ── Tailor ────────────────────────────────────────────────────────────────────
 
+
 def test_tailor_job(client, scored_job, test_settings):
     with (
         patch("app.routers.jobs.get_settings", return_value=test_settings),
         patch("app.routers.jobs.get_llm_config", return_value=_mock_llm_config()),
         patch("app.routers.jobs.read_base_resume_text", return_value="# Resume"),
-        patch("app.routers.jobs.llm_service.tailor_resume_markdown", return_value=MOCK_TAILOR_RESULT),
+        patch(
+            "app.routers.jobs.llm_service.tailor_resume_markdown", return_value=MOCK_TAILOR_RESULT
+        ),
     ):
         resp = client.post(f"/api/jobs/{scored_job['id']}/tailor", json={})
 
@@ -218,7 +230,9 @@ def test_tailor_job_with_note(client, scored_job, test_settings):
         patch("app.routers.jobs.get_settings", return_value=test_settings),
         patch("app.routers.jobs.get_llm_config", return_value=_mock_llm_config()),
         patch("app.routers.jobs.read_base_resume_text", return_value="# Resume"),
-        patch("app.routers.jobs.llm_service.tailor_resume_markdown", return_value=MOCK_TAILOR_RESULT) as mock_tailor,
+        patch(
+            "app.routers.jobs.llm_service.tailor_resume_markdown", return_value=MOCK_TAILOR_RESULT
+        ) as mock_tailor,
     ):
         resp = client.post(
             f"/api/jobs/{scored_job['id']}/tailor",
@@ -246,7 +260,10 @@ def test_tailor_job_llm_error_raises_502(client, scored_job, test_settings):
         patch("app.routers.jobs.get_settings", return_value=test_settings),
         patch("app.routers.jobs.get_llm_config", return_value=_mock_llm_config()),
         patch("app.routers.jobs.read_base_resume_text", return_value="# Resume"),
-        patch("app.routers.jobs.llm_service.tailor_resume_markdown", side_effect=RuntimeError("timeout")),
+        patch(
+            "app.routers.jobs.llm_service.tailor_resume_markdown",
+            side_effect=RuntimeError("timeout"),
+        ),
     ):
         resp = client.post(f"/api/jobs/{scored_job['id']}/tailor", json={})
 
@@ -255,9 +272,11 @@ def test_tailor_job_llm_error_raises_502(client, scored_job, test_settings):
 
 # ── Downloads ─────────────────────────────────────────────────────────────────
 
+
 def _insert_tailored_resume(db_session, job_id: int, md_path: Path, md_text: str) -> None:
     """Insert a ResumeVersion row and write the .md file to disk."""
     from app.models import ResumeVersion
+
     md_path.parent.mkdir(parents=True, exist_ok=True)
     md_path.write_text(md_text, encoding="utf-8")
     rv = ResumeVersion(
@@ -280,8 +299,10 @@ def test_download_tailored_markdown(client, db_session, scored_job, tmp_path, te
     with patch("app.routers.jobs.get_settings", return_value=test_settings):
         # storage_path stored as absolute path; endpoint resolves relative to repo_root
         # Patch path resolution instead
-        from app.models import ResumeVersion
         from sqlalchemy import select
+
+        from app.models import ResumeVersion
+
         rv = db_session.scalars(select(ResumeVersion)).first()
         rv.storage_path = str(md_path.relative_to(tmp_path))
         db_session.commit()
@@ -302,8 +323,10 @@ def test_download_pdf(client, db_session, scored_job, tmp_path, test_settings):
     md_path = tmp_path / "data" / "tailored" / "acme_1_sse.md"
     _insert_tailored_resume(db_session, scored_job["id"], md_path, md_text)
 
-    from app.models import ResumeVersion
     from sqlalchemy import select
+
+    from app.models import ResumeVersion
+
     rv = db_session.scalars(select(ResumeVersion)).first()
     rv.storage_path = str(md_path.relative_to(tmp_path))
     db_session.commit()
@@ -321,8 +344,10 @@ def test_download_docx(client, db_session, scored_job, tmp_path, test_settings):
     md_path = tmp_path / "data" / "tailored" / "acme_1_sse.md"
     _insert_tailored_resume(db_session, scored_job["id"], md_path, md_text)
 
-    from app.models import ResumeVersion
     from sqlalchemy import select
+
+    from app.models import ResumeVersion
+
     rv = db_session.scalars(select(ResumeVersion)).first()
     rv.storage_path = str(md_path.relative_to(tmp_path))
     db_session.commit()

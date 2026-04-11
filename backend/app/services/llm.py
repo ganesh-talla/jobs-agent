@@ -4,7 +4,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import instructor
 from openai import OpenAI
@@ -17,20 +17,21 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class LLMConfig:
-    provider: str        # "openai" | "anthropic" | "ollama"
+    provider: str  # "openai" | "anthropic" | "ollama"
     api_key: str
-    base_url: Optional[str]
+    base_url: str | None
     model: str
 
 
 class ScoreResult(BaseModel):
     tier: int = Field(..., ge=1, le=4, description="Match tier: 1=strongest, 4=weakest")
     rationale: str
-    gaps: List[str] = Field(default_factory=list)
-    signals: List[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    signals: list[str] = Field(default_factory=list)
 
 
 # ── Config helpers ────────────────────────────────────────────────────────────
+
 
 def llm_config_from_settings(settings: Settings) -> LLMConfig:
     """Build LLMConfig from .env settings (fallback when no DB row exists)."""
@@ -52,7 +53,9 @@ def llm_config_from_settings(settings: Settings) -> LLMConfig:
 def get_llm_config(settings: Settings, db: Any) -> LLMConfig:
     """Return DB config (row id=1) if present, else fall back to .env settings."""
     from sqlalchemy import select
+
     from app.models import ModelConfig
+
     row = db.scalars(select(ModelConfig).where(ModelConfig.id == 1)).first()
     if row and row.provider:
         return LLMConfig(
@@ -66,6 +69,7 @@ def get_llm_config(settings: Settings, db: Any) -> LLMConfig:
 
 # ── Client builders ───────────────────────────────────────────────────────────
 
+
 def _openai_raw(config: LLMConfig) -> OpenAI:
     key = config.api_key or "not-needed"
     base = (config.base_url or "").strip().rstrip("/")
@@ -76,7 +80,8 @@ def _openai_raw(config: LLMConfig) -> OpenAI:
 
 # ── Token extraction ──────────────────────────────────────────────────────────
 
-def _extract_tokens(resp: object, provider: str) -> Dict[str, Optional[int]]:
+
+def _extract_tokens(resp: object, provider: str) -> dict[str, int | None]:
     usage = getattr(resp, "usage", None)
     if usage is None:
         return {"prompt_tokens": None, "completion_tokens": None, "total_tokens": None}
@@ -90,14 +95,19 @@ def _extract_tokens(resp: object, provider: str) -> Dict[str, Optional[int]]:
     return {"prompt_tokens": pt, "completion_tokens": ct, "total_tokens": tt}
 
 
-def _log_usage(operation: str, model: str, tokens: Dict[str, Optional[int]]) -> None:
+def _log_usage(operation: str, model: str, tokens: dict[str, int | None]) -> None:
     logger.info(
         "llm_usage | op=%s | model=%s | prompt_tokens=%s | completion_tokens=%s | total_tokens=%s",
-        operation, model, tokens["prompt_tokens"], tokens["completion_tokens"], tokens["total_tokens"],
+        operation,
+        model,
+        tokens["prompt_tokens"],
+        tokens["completion_tokens"],
+        tokens["total_tokens"],
     )
 
 
 # ── Misc ──────────────────────────────────────────────────────────────────────
+
 
 def _hash_text(*parts: str) -> str:
     h = hashlib.sha256()
@@ -107,7 +117,7 @@ def _hash_text(*parts: str) -> str:
     return h.hexdigest()
 
 
-def _finish_reason(resp: object) -> Optional[str]:
+def _finish_reason(resp: object) -> str | None:
     choices = getattr(resp, "choices", None) or []
     if not choices:
         return None
@@ -116,10 +126,13 @@ def _finish_reason(resp: object) -> Optional[str]:
 
 def _validate_config(config: LLMConfig) -> None:
     if config.provider in ("openai", "anthropic") and not config.api_key:
-        raise ValueError(f"API key is not set for provider '{config.provider}'. Configure it in the Dashboard.")
+        raise ValueError(
+            f"API key is not set for provider '{config.provider}'. Configure it in the Dashboard."
+        )
 
 
 # ── LLM calls ─────────────────────────────────────────────────────────────────
+
 
 def score_match(
     config: LLMConfig,
@@ -128,8 +141,8 @@ def score_match(
     job_description: str,
     job_title: str,
     company: str,
-    note: Optional[str] = None,
-) -> Tuple[Dict[str, Any], str, str, Dict[str, Optional[int]]]:
+    note: str | None = None,
+) -> tuple[dict[str, Any], str, str, dict[str, int | None]]:
     """Return (score_json, model_id, prompt_hash, token_counts)."""
     _validate_config(config)
 
@@ -148,11 +161,16 @@ def score_match(
     prompt_hash = _hash_text(system, user, config.model, config.provider)
     logger.info(
         "llm_score_request | provider=%s | model=%s | prompt_hash=%s | jd_chars=%s | resume_chars=%s",
-        config.provider, config.model, prompt_hash[:12], len(job_description), len(base_resume_markdown),
+        config.provider,
+        config.model,
+        prompt_hash[:12],
+        len(job_description),
+        len(base_resume_markdown),
     )
 
     if config.provider == "anthropic":
         import anthropic as anthropic_sdk
+
         raw = anthropic_sdk.Anthropic(api_key=config.api_key)
         client = instructor.from_anthropic(raw)
         result, resp = client.messages.create_with_completion(
@@ -183,7 +201,12 @@ def score_match(
     _log_usage("score_match", model_id, tokens)
     logger.info("llm_score_parsed | tier=%s | gaps_count=%s", result.tier, len(result.gaps))
     return (
-        {"tier": result.tier, "rationale": result.rationale, "gaps": result.gaps, "signals": result.signals},
+        {
+            "tier": result.tier,
+            "rationale": result.rationale,
+            "gaps": result.gaps,
+            "signals": result.signals,
+        },
         model_id,
         prompt_hash,
         tokens,
@@ -199,8 +222,8 @@ def tailor_resume_markdown(
     company: str,
     tier: int,
     tier_rationale: str,
-    note: Optional[str] = None,
-) -> Tuple[str, str, str, Dict[str, Optional[int]]]:
+    note: str | None = None,
+) -> tuple[str, str, str, dict[str, int | None]]:
     """Return (markdown, model_id, prompt_hash, token_counts)."""
     _validate_config(config)
 
@@ -225,11 +248,17 @@ def tailor_resume_markdown(
     prompt_hash = _hash_text(system, user, config.model, config.provider, "tailor")
     logger.info(
         "llm_tailor_request | provider=%s | model=%s | prompt_hash=%s | tier=%s | jd_chars=%s | resume_chars=%s",
-        config.provider, config.model, prompt_hash[:12], tier, len(job_description), len(base_resume_markdown),
+        config.provider,
+        config.model,
+        prompt_hash[:12],
+        tier,
+        len(job_description),
+        len(base_resume_markdown),
     )
 
     if config.provider == "anthropic":
         import anthropic as anthropic_sdk
+
         raw = anthropic_sdk.Anthropic(api_key=config.api_key)
         resp = raw.messages.create(
             model=config.model,

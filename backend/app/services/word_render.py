@@ -3,6 +3,7 @@
 Pure Python — uses python-docx only (no system dependencies).
 Works identically on Windows, macOS, and Linux.
 """
+
 from __future__ import annotations
 
 import io
@@ -10,30 +11,29 @@ import re
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 # ── Colours (match the PDF renderer palette) ──────────────────────────────────
-_C_ACCENT = RGBColor(0x4F, 0x52, 0xE0)   # indigo
-_C_NAME   = RGBColor(0x0F, 0x0F, 0x1A)   # near-black
-_C_DARK   = RGBColor(0x1C, 0x1C, 0x2E)
-_C_BODY   = RGBColor(0x37, 0x41, 0x51)
-_C_MUTED  = RGBColor(0x6B, 0x72, 0x80)
+_C_ACCENT = RGBColor(0x4F, 0x52, 0xE0)  # indigo
+_C_NAME = RGBColor(0x0F, 0x0F, 0x1A)  # near-black
+_C_DARK = RGBColor(0x1C, 0x1C, 0x2E)
+_C_BODY = RGBColor(0x37, 0x41, 0x51)
+_C_MUTED = RGBColor(0x6B, 0x72, 0x80)
 
 
 # ── Inline markdown → runs ────────────────────────────────────────────────────
-def _add_runs(para, text: str, base_bold=False, base_italic=False,
-              color=None) -> None:
+def _add_runs(para, text: str, base_bold=False, base_italic=False, color=None) -> None:
     """Parse **bold** and *italic* in text and add as Word runs."""
     pattern = re.compile(r"(\*\*(.+?)\*\*|\*([^*]+?)\*)")
     last = 0
     for m in pattern.finditer(text):
         if m.start() > last:
-            _plain_run(para, text[last:m.start()], base_bold, base_italic, color)
-        if m.group(2):          # **bold**
+            _plain_run(para, text[last : m.start()], base_bold, base_italic, color)
+        if m.group(2):  # **bold**
             _plain_run(para, m.group(2), True, base_italic, color)
-        elif m.group(3):        # *italic*
+        elif m.group(3):  # *italic*
             _plain_run(para, m.group(3), base_bold, True, color)
         last = m.end()
     if last < len(text):
@@ -69,9 +69,9 @@ def markdown_to_docx(markdown_text: str) -> bytes:
 
     # Page margins
     for section in doc.sections:
-        section.left_margin   = Inches(0.75)
-        section.right_margin  = Inches(0.75)
-        section.top_margin    = Inches(0.60)
+        section.left_margin = Inches(0.75)
+        section.right_margin = Inches(0.75)
+        section.top_margin = Inches(0.60)
         section.bottom_margin = Inches(0.60)
 
     # Remove default empty paragraph that python-docx adds
@@ -103,7 +103,7 @@ def markdown_to_docx(markdown_text: str) -> bytes:
         if line.startswith("## "):
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(10)
-            p.paragraph_format.space_after  = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
             run = p.add_run(line[3:].strip().upper())
             run.bold = True
             run.font.size = Pt(9.5)
@@ -116,7 +116,7 @@ def markdown_to_docx(markdown_text: str) -> bytes:
             last_h3_idx = idx
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(6)
-            p.paragraph_format.space_after  = Pt(1)
+            p.paragraph_format.space_after = Pt(1)
             _add_runs(p, line[4:].strip(), base_bold=True, color=_C_DARK)
             continue
 

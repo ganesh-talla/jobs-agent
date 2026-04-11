@@ -15,10 +15,12 @@ def test_unknown_route_404(client):
 def test_api_token_rejected_when_set(db_session, tmp_path):
     """When API_TOKEN is configured, requests without it are rejected."""
     from unittest.mock import patch
+
     from fastapi.testclient import TestClient
-    from app.main import app
-    from app.database import get_db
+
     from app.config import Settings
+    from app.database import get_db
+    from app.main import app
 
     settings = Settings(api_token="secret-token")
 

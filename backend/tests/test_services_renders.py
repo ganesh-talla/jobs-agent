@@ -1,7 +1,6 @@
 """Tests for PDF and DOCX render services."""
-from __future__ import annotations
 
-import pytest
+from __future__ import annotations
 
 from app.services.pdf_render import markdown_to_pdf
 from app.services.word_render import markdown_to_docx
@@ -54,6 +53,7 @@ Lightweight cron replacement in Go; 1.2k GitHub stars
 
 # ── PDF ───────────────────────────────────────────────────────────────────────
 
+
 def test_pdf_returns_bytes():
     result = markdown_to_pdf("# John Doe\n\nEngineer.\n")
     assert isinstance(result, bytes)
@@ -104,6 +104,7 @@ def test_pdf_special_characters():
 
 # ── DOCX ──────────────────────────────────────────────────────────────────────
 
+
 def test_docx_returns_bytes():
     result = markdown_to_docx("# John Doe\n\nEngineer.\n")
     assert isinstance(result, bytes)
@@ -137,6 +138,7 @@ def test_docx_with_inline_markup():
 def test_docx_readable_by_python_docx():
     """Verify the output is a valid docx that python-docx can open."""
     from io import BytesIO
+
     from docx import Document
 
     result = markdown_to_docx(SAMPLE_RESUME)

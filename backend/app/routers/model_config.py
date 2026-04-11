@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -11,35 +11,35 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models import ModelConfig
-from app.services.llm import LLMConfig, get_llm_config
+from app.services.llm import get_llm_config
 
 router = APIRouter(prefix="/model-config", tags=["model-config"])
 
 PROVIDER_DEFAULTS = {
-    "openai":    "gpt-4o-mini",
+    "openai": "gpt-4o-mini",
     "anthropic": "claude-3-5-haiku-20241022",
-    "ollama":    "gemma4:e2b",
+    "ollama": "gemma4:e2b",
 }
 
 
 class ModelConfigOut(BaseModel):
     provider: str
     api_key_set: bool
-    api_key_preview: Optional[str]   # first 8 chars + "…" if set
-    base_url: Optional[str]
+    api_key_preview: str | None  # first 8 chars + "…" if set
+    base_url: str | None
     model_name: str
-    updated_at: Optional[dt.datetime]
-    source: str   # "db" | "env"
+    updated_at: dt.datetime | None
+    source: str  # "db" | "env"
 
 
 class ModelConfigIn(BaseModel):
     provider: str
-    api_key: Optional[str] = None
-    base_url: Optional[str] = None
-    model_name: Optional[str] = None
+    api_key: str | None = None
+    base_url: str | None = None
+    model_name: str | None = None
 
 
-def _mask(key: Optional[str]) -> Optional[str]:
+def _mask(key: str | None) -> str | None:
     if not key:
         return None
     return key[:8] + "…" if len(key) > 8 else key
@@ -78,6 +78,7 @@ def get_model_config(db: Session = Depends(get_db)) -> Any:
 def save_model_config(payload: ModelConfigIn, db: Session = Depends(get_db)) -> Any:
     if payload.provider not in ("openai", "anthropic", "ollama"):
         from fastapi import HTTPException
+
         raise HTTPException(status_code=400, detail="provider must be openai, anthropic, or ollama")
 
     model_name = payload.model_name or PROVIDER_DEFAULTS.get(payload.provider, "gpt-4o-mini")

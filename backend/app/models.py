@@ -23,7 +23,9 @@ class Job(Base):
     jd_hash: Mapped[str] = mapped_column(String(64), index=True)
     job_family: Mapped[str] = mapped_column(String(64), default="software")
     status: Mapped[str] = mapped_column(String(32), default="new")
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -44,7 +46,9 @@ class JobScore(Base):
     score_json: Mapped[dict] = mapped_column(JSON)
     model_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     prompt_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    computed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    computed_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     job: Mapped["Job"] = relationship(back_populates="scores")
 
@@ -53,13 +57,17 @@ class ResumeVersion(Base):
     __tablename__ = "resume_versions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    job_id: Mapped[Optional[int]] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), nullable=True, index=True)
+    job_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("jobs.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     kind: Mapped[str] = mapped_column(String(32))
     storage_path: Mapped[str] = mapped_column(String(1024))
     content_hash: Mapped[str] = mapped_column(String(64))
     model_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     prompt_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     job: Mapped[Optional["Job"]] = relationship(back_populates="resume_versions")
 
@@ -70,24 +78,32 @@ class ModelConfig(Base):
     __tablename__ = "model_config"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    provider: Mapped[str] = mapped_column(String(32), default="openai")  # openai | anthropic | ollama
+    provider: Mapped[str] = mapped_column(
+        String(32), default="openai"
+    )  # openai | anthropic | ollama
     api_key: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     base_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     model_name: Mapped[str] = mapped_column(String(128), default="gpt-4o-mini")
-    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class TokenUsage(Base):
     __tablename__ = "token_usage"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    job_id: Mapped[Optional[int]] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True)
+    job_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     operation: Mapped[str] = mapped_column(String(32))  # "score" | "tailor"
     model_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     prompt_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     completion_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     total_tokens: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
 
 
 class UploadedResume(Base):
@@ -111,7 +127,9 @@ class Application(Base):
     __tablename__ = "applications"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), unique=True, index=True)
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id", ondelete="CASCADE"), unique=True, index=True
+    )
     status: Mapped[str] = mapped_column(String(32), default="new")
     tailored_resume_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("resume_versions.id", ondelete="SET NULL"), nullable=True

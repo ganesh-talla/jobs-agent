@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Optional
 
 # All application loggers use the `app.*` prefix (matches package name).
 _APP_ROOT = "app"
 _HANDLER_MARKER = "_jobs_agent_stderr_handler"
 
 
-def configure_logging(level: Optional[int] = None) -> None:
+def configure_logging(level: int | None = None) -> None:
     if level is None:
         level = logging.INFO
 

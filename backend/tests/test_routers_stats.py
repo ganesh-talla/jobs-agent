@@ -1,4 +1,5 @@
 """Tests for /api/stats endpoint."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -6,8 +7,14 @@ import datetime as dt
 from app.models import TokenUsage
 
 
-def _add_usage(db_session, operation="score", model_id="gpt-4o-mini",
-               prompt=100, completion=50, created_at=None):
+def _add_usage(
+    db_session,
+    operation="score",
+    model_id="gpt-4o-mini",
+    prompt=100,
+    completion=50,
+    created_at=None,
+):
     row = TokenUsage(
         job_id=None,
         operation=operation,

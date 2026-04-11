@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
@@ -12,15 +12,24 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import get_settings
 from app.database import get_db
 from app.models import Application, Job, JobScore, ResumeVersion, TokenUsage
-from app.schemas import JobBulkCreate, JobCreate, JobListOut, JobOut, JobScoreOut, JobUpdate, ResumeVersionOut
-
-
-class _NoteBody(_BaseModel):
-    note: Optional[str] = None
+from app.schemas import (
+    JobBulkCreate,
+    JobCreate,
+    JobListOut,
+    JobOut,
+    JobScoreOut,
+    JobUpdate,
+    ResumeVersionOut,
+)
 from app.services import llm as llm_service
 from app.services.llm import get_llm_config
 from app.services.paths import ensure_tailored_dir, tailored_resume_path
 from app.services.resume_io import read_base_resume_text
+
+
+class _NoteBody(_BaseModel):
+    note: str | None = None
+
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -29,13 +38,13 @@ def _jd_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _latest_score(job: Job) -> Optional[JobScore]:
+def _latest_score(job: Job) -> JobScore | None:
     if not job.scores:
         return None
     return max(job.scores, key=lambda s: (s.computed_at, s.id))
 
 
-def _latest_tailored(job: Job) -> Optional[ResumeVersion]:
+def _latest_tailored(job: Job) -> ResumeVersion | None:
     tailored = [r for r in job.resume_versions if r.kind == "tailored"]
     if not tailored:
         return None
@@ -134,8 +143,8 @@ def create_jobs_bulk(payload: JobBulkCreate, db: Session = Depends(get_db)) -> A
 @router.get("", response_model=JobListOut)
 def list_jobs(
     db: Session = Depends(get_db),
-    status: Optional[str] = Query(None),
-    tier: Optional[int] = Query(None, ge=1, le=4),
+    status: str | None = Query(None),
+    tier: int | None = Query(None, ge=1, le=4),
 ) -> Any:
     stmt = (
         select(Job)
@@ -160,12 +169,18 @@ def list_jobs(
 
 
 @router.post("/{job_id}/score", response_model=JobOut)
-def score_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Session = Depends(get_db)) -> Any:
+def score_job(
+    job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Session = Depends(get_db)
+) -> Any:
     settings = get_settings()
     stmt = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.scores), selectinload(Job.resume_versions), selectinload(Job.application))
+        .options(
+            selectinload(Job.scores),
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+        )
     )
     job = db.scalars(stmt).first()
     if not job:
@@ -193,12 +208,16 @@ def score_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Sess
         prompt_hash=prompt_hash,
     )
     db.add(row)
-    db.add(TokenUsage(
-        job_id=job.id, operation="score", model_id=model_id,
-        prompt_tokens=token_counts.get("prompt_tokens"),
-        completion_tokens=token_counts.get("completion_tokens"),
-        total_tokens=token_counts.get("total_tokens"),
-    ))
+    db.add(
+        TokenUsage(
+            job_id=job.id,
+            operation="score",
+            model_id=model_id,
+            prompt_tokens=token_counts.get("prompt_tokens"),
+            completion_tokens=token_counts.get("completion_tokens"),
+            total_tokens=token_counts.get("total_tokens"),
+        )
+    )
     job.status = "tiered"
     if job.application:
         job.application.status = "tiered"
@@ -206,7 +225,11 @@ def score_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Sess
     stmt2 = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.scores), selectinload(Job.resume_versions), selectinload(Job.application))
+        .options(
+            selectinload(Job.scores),
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+        )
     )
     job = db.scalars(stmt2).first()
     assert job
@@ -214,12 +237,18 @@ def score_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Sess
 
 
 @router.post("/{job_id}/tailor", response_model=JobOut)
-def tailor_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Session = Depends(get_db)) -> Any:
+def tailor_job(
+    job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Session = Depends(get_db)
+) -> Any:
     settings = get_settings()
     stmt = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.scores), selectinload(Job.resume_versions), selectinload(Job.application))
+        .options(
+            selectinload(Job.scores),
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+        )
     )
     job = db.scalars(stmt).first()
     if not job:
@@ -257,12 +286,16 @@ def tailor_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Ses
         prompt_hash=prompt_hash,
     )
     db.add(rv)
-    db.add(TokenUsage(
-        job_id=job.id, operation="tailor", model_id=model_id,
-        prompt_tokens=token_counts.get("prompt_tokens"),
-        completion_tokens=token_counts.get("completion_tokens"),
-        total_tokens=token_counts.get("total_tokens"),
-    ))
+    db.add(
+        TokenUsage(
+            job_id=job.id,
+            operation="tailor",
+            model_id=model_id,
+            prompt_tokens=token_counts.get("prompt_tokens"),
+            completion_tokens=token_counts.get("completion_tokens"),
+            total_tokens=token_counts.get("total_tokens"),
+        )
+    )
     db.flush()
     job.status = "tailored"
     if job.application:
@@ -272,7 +305,11 @@ def tailor_job(job_id: int, body: _NoteBody = Body(default=_NoteBody()), db: Ses
     stmt2 = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.scores), selectinload(Job.resume_versions), selectinload(Job.application))
+        .options(
+            selectinload(Job.scores),
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+        )
     )
     job = db.scalars(stmt2).first()
     assert job
@@ -284,7 +321,11 @@ def download_tailored_resume(job_id: int, db: Session = Depends(get_db)) -> File
     stmt = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.resume_versions), selectinload(Job.application), selectinload(Job.scores))
+        .options(
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+            selectinload(Job.scores),
+        )
     )
     job = db.scalars(stmt).first()
     if not job:
@@ -307,7 +348,11 @@ def download_tailored_pdf(job_id: int, db: Session = Depends(get_db)) -> Respons
     stmt = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.resume_versions), selectinload(Job.application), selectinload(Job.scores))
+        .options(
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+            selectinload(Job.scores),
+        )
     )
     job = db.scalars(stmt).first()
     if not job:
@@ -319,11 +364,12 @@ def download_tailored_pdf(job_id: int, db: Session = Depends(get_db)) -> Respons
     settings = get_settings()
     md_path = (settings.repo_root / latest.storage_path).resolve()
     root = settings.repo_root.resolve()
-    md_path.relative_to(root)   # security: ensure path stays inside repo root
+    md_path.relative_to(root)  # security: ensure path stays inside repo root
     if not md_path.is_file():
         raise HTTPException(status_code=404, detail="Tailored file missing on disk")
     md_text = md_path.read_text(encoding="utf-8")
     from app.services.pdf_render import markdown_to_pdf
+
     try:
         pdf_bytes = markdown_to_pdf(md_text)
     except Exception as exc:
@@ -341,7 +387,11 @@ def download_tailored_docx(job_id: int, db: Session = Depends(get_db)) -> Respon
     stmt = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.resume_versions), selectinload(Job.application), selectinload(Job.scores))
+        .options(
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+            selectinload(Job.scores),
+        )
     )
     job = db.scalars(stmt).first()
     if not job:
@@ -352,11 +402,12 @@ def download_tailored_docx(job_id: int, db: Session = Depends(get_db)) -> Respon
     latest = max(tailored, key=lambda r: (r.created_at, r.id))
     settings = get_settings()
     md_path = (settings.repo_root / latest.storage_path).resolve()
-    md_path.relative_to(settings.repo_root.resolve())   # security check
+    md_path.relative_to(settings.repo_root.resolve())  # security check
     if not md_path.is_file():
         raise HTTPException(status_code=404, detail="Tailored file missing on disk")
     md_text = md_path.read_text(encoding="utf-8")
     from app.services.word_render import markdown_to_docx
+
     try:
         docx_bytes = markdown_to_docx(md_text)
     except Exception as exc:
@@ -391,7 +442,11 @@ def update_job(job_id: int, payload: JobUpdate, db: Session = Depends(get_db)) -
     stmt = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.scores), selectinload(Job.resume_versions), selectinload(Job.application))
+        .options(
+            selectinload(Job.scores),
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+        )
     )
     job = db.scalars(stmt).first()
     if not job:
@@ -406,7 +461,11 @@ def update_job(job_id: int, payload: JobUpdate, db: Session = Depends(get_db)) -
     stmt2 = (
         select(Job)
         .where(Job.id == job_id)
-        .options(selectinload(Job.scores), selectinload(Job.resume_versions), selectinload(Job.application))
+        .options(
+            selectinload(Job.scores),
+            selectinload(Job.resume_versions),
+            selectinload(Job.application),
+        )
     )
     job = db.scalars(stmt2).first()
     assert job

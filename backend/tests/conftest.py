@@ -1,23 +1,23 @@
 """Shared pytest fixtures for Jobs Agent backend tests."""
+
 from __future__ import annotations
 
+from collections.abc import Generator
 from io import BytesIO
 from pathlib import Path
-from typing import Generator
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
-
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
 import app.models  # noqa: F401 — registers all ORM classes with Base.metadata
-
+from app.database import Base, get_db
 
 # ── In-memory DB ──────────────────────────────────────────────────────────────
+
 
 @pytest.fixture()
 def db_session() -> Generator[Session, None, None]:
@@ -39,6 +39,7 @@ def db_session() -> Generator[Session, None, None]:
 
 # ── Test client ───────────────────────────────────────────────────────────────
 
+
 @pytest.fixture()
 def client(db_session: Session) -> Generator[TestClient, None, None]:
     """TestClient with DB overridden and Alembic migrations patched out."""
@@ -57,6 +58,7 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 
 
 # ── Settings mock ─────────────────────────────────────────────────────────────
+
 
 @pytest.fixture()
 def test_settings(tmp_path: Path):
@@ -82,6 +84,7 @@ def test_settings(tmp_path: Path):
 
 
 # ── Sample data ───────────────────────────────────────────────────────────────
+
 
 @pytest.fixture()
 def job_payload() -> dict:
@@ -142,14 +145,17 @@ MOCK_TAILOR_RESULT = (
 
 def _mock_llm_config():
     from app.services.llm import LLMConfig
+
     return LLMConfig(provider="openai", api_key="test-key", base_url=None, model="gpt-4o-mini")
 
 
 # ── PDF helper ────────────────────────────────────────────────────────────────
 
+
 def make_test_pdf(text: str = "John Doe\nSoftware Engineer\nPython | FastAPI") -> bytes:
     """Generate a minimal valid PDF using reportlab (already a project dep)."""
     from reportlab.pdfgen import canvas
+
     buf = BytesIO()
     c = canvas.Canvas(buf)
     c.drawString(72, 720, text)

@@ -1,4 +1,5 @@
 """Tests for /api/resume endpoints."""
+
 from __future__ import annotations
 
 from unittest.mock import patch
@@ -13,8 +14,9 @@ def test_get_resume_no_upload(client):
 
 
 def test_get_resume_after_upload(client, db_session, tmp_path, test_settings):
-    from app.models import UploadedResume
     import datetime as dt
+
+    from app.models import UploadedResume
 
     row = UploadedResume(
         id=1,
@@ -81,9 +83,6 @@ def test_upload_resume_replaces_previous(client, tmp_path, test_settings):
         assert resp2.json()["filename"] == "second.pdf"
 
     # Only one row should exist (id=1)
-    from app.models import UploadedResume
-    from sqlalchemy import select, func
-    count = client.app.dependency_overrides  # just to verify we can reach db_session
     resp = client.get("/api/resume")
     assert resp.json()["filename"] == "second.pdf"
 

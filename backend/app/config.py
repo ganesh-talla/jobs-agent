@@ -1,5 +1,6 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,10 +16,10 @@ class Settings(BaseSettings):
     repo_root: Path = _repo_root()
     base_resume_path: str = "data/samples/base_resume_8y.md"
     tailored_dir: str = "data/tailored"
-    api_token: Optional[str] = None
-    openai_api_key: Optional[str] = None
+    api_token: str | None = None
+    openai_api_key: str | None = None
     # OpenAI-compatible servers (Ollama, LM Studio, vLLM, etc.): e.g. http://127.0.0.1:11434/v1
-    openai_base_url: Optional[str] = None
+    openai_base_url: str | None = None
     openai_model: str = "gpt-4o-mini"
     # Many local stacks do not support response_format json_object; set false for Gemma/Ollama if scoring fails.
     openai_use_json_object: bool = True

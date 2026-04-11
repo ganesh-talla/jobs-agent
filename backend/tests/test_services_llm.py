@@ -1,4 +1,5 @@
 """Tests for app.services.llm — all LLM calls are mocked."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -19,8 +20,8 @@ from app.services.llm import (
     tailor_resume_markdown,
 )
 
-
 # ── Config helpers ────────────────────────────────────────────────────────────
+
 
 def test_llm_config_from_settings_openai():
     settings = MagicMock()
@@ -49,8 +50,15 @@ def test_llm_config_from_settings_ollama():
 
 def test_get_llm_config_from_db():
     from app.models import ModelConfig
+
     db = MagicMock()
-    row = ModelConfig(id=1, provider="anthropic", api_key="sk-ant", base_url=None, model_name="claude-3-5-haiku-20241022")
+    row = ModelConfig(
+        id=1,
+        provider="anthropic",
+        api_key="sk-ant",
+        base_url=None,
+        model_name="claude-3-5-haiku-20241022",
+    )
     db.scalars.return_value.first.return_value = row
 
     settings = MagicMock()
@@ -76,6 +84,7 @@ def test_get_llm_config_falls_back_to_settings():
 
 # ── Validation ────────────────────────────────────────────────────────────────
 
+
 def test_validate_config_raises_without_api_key():
     cfg = LLMConfig(provider="openai", api_key="", base_url=None, model="gpt-4o-mini")
     with pytest.raises(ValueError, match="API key is not set"):
@@ -83,7 +92,9 @@ def test_validate_config_raises_without_api_key():
 
 
 def test_validate_config_ollama_no_key_ok():
-    cfg = LLMConfig(provider="ollama", api_key="", base_url="http://localhost:11434/v1", model="gemma4")
+    cfg = LLMConfig(
+        provider="ollama", api_key="", base_url="http://localhost:11434/v1", model="gemma4"
+    )
     _validate_config(cfg)  # should not raise
 
 
@@ -93,6 +104,7 @@ def test_validate_config_openai_with_key_ok():
 
 
 # ── Token extraction ──────────────────────────────────────────────────────────
+
 
 def test_extract_tokens_openai():
     usage = SimpleNamespace(prompt_tokens=100, completion_tokens=50)
@@ -116,6 +128,7 @@ def test_extract_tokens_no_usage():
 
 # ── Hashing ───────────────────────────────────────────────────────────────────
 
+
 def test_hash_text_deterministic():
     h1 = _hash_text("hello", "world")
     h2 = _hash_text("hello", "world")
@@ -133,16 +146,27 @@ def test_content_hash():
 
 # ── score_match ───────────────────────────────────────────────────────────────
 
+
 def _openai_cfg():
     return LLMConfig(provider="openai", api_key="sk-test", base_url=None, model="gpt-4o-mini")
 
 
 def _ollama_cfg():
-    return LLMConfig(provider="ollama", api_key="not-needed", base_url="http://localhost:11434/v1", model="gemma4")
+    return LLMConfig(
+        provider="ollama",
+        api_key="not-needed",
+        base_url="http://localhost:11434/v1",
+        model="gemma4",
+    )
 
 
 def _anthropic_cfg():
-    return LLMConfig(provider="anthropic", api_key="sk-ant-test", base_url=None, model="claude-3-5-haiku-20241022")
+    return LLMConfig(
+        provider="anthropic",
+        api_key="sk-ant-test",
+        base_url=None,
+        model="claude-3-5-haiku-20241022",
+    )
 
 
 def _make_score_result():
@@ -160,7 +184,10 @@ def test_score_match_openai():
         model="gpt-4o-mini",
     )
     mock_client = MagicMock()
-    mock_client.chat.completions.create_with_completion.return_value = (_make_score_result(), mock_resp)
+    mock_client.chat.completions.create_with_completion.return_value = (
+        _make_score_result(),
+        mock_resp,
+    )
 
     with patch("app.services.llm.instructor.from_openai", return_value=mock_client):
         score_json, model_id, prompt_hash, tokens = score_match(
@@ -182,9 +209,14 @@ def test_score_match_ollama_uses_json_mode():
     """Ollama must use Mode.JSON, not Mode.TOOLS."""
     import instructor
 
-    mock_resp = SimpleNamespace(usage=SimpleNamespace(prompt_tokens=50, completion_tokens=20), model="gemma4")
+    mock_resp = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=50, completion_tokens=20), model="gemma4"
+    )
     mock_client = MagicMock()
-    mock_client.chat.completions.create_with_completion.return_value = (_make_score_result(), mock_resp)
+    mock_client.chat.completions.create_with_completion.return_value = (
+        _make_score_result(),
+        mock_resp,
+    )
 
     captured_mode = {}
 
@@ -218,6 +250,7 @@ def test_score_match_anthropic():
         mock_anthropic_mod.Anthropic.return_value = MagicMock()
 
         import sys
+
         with patch.dict(sys.modules, {"anthropic": mock_anthropic_mod}):
             with patch("app.services.llm.instructor.from_anthropic", return_value=mock_client):
                 score_json, model_id, prompt_hash, tokens = score_match(
@@ -233,9 +266,14 @@ def test_score_match_anthropic():
 
 
 def test_score_match_includes_note():
-    mock_resp = SimpleNamespace(usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50), model="gpt-4o-mini")
+    mock_resp = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50), model="gpt-4o-mini"
+    )
     mock_client = MagicMock()
-    mock_client.chat.completions.create_with_completion.return_value = (_make_score_result(), mock_resp)
+    mock_client.chat.completions.create_with_completion.return_value = (
+        _make_score_result(),
+        mock_resp,
+    )
 
     with patch("app.services.llm.instructor.from_openai", return_value=mock_client):
         score_match(
@@ -255,8 +293,11 @@ def test_score_match_includes_note():
 
 # ── tailor_resume_markdown ────────────────────────────────────────────────────
 
+
 def test_tailor_resume_openai():
-    mock_choice = SimpleNamespace(message=SimpleNamespace(content="# John Doe\n\n## Summary\n\nEngineer."))
+    mock_choice = SimpleNamespace(
+        message=SimpleNamespace(content="# John Doe\n\n## Summary\n\nEngineer.")
+    )
     mock_resp = SimpleNamespace(
         usage=SimpleNamespace(prompt_tokens=200, completion_tokens=300),
         model="gpt-4o-mini",

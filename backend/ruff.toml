@@ -1,0 +1,26 @@
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+]
+ignore = [
+    "E501",  # line too long — handled by formatter
+    "B008",  # do not perform function calls in default arguments (FastAPI Depends pattern)
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["B011"]  # assert False in tests is fine
+# SQLAlchemy evaluates Mapped[] annotations at runtime via get_type_hints();
+# X|Y union syntax breaks on Python <3.10 even with from __future__ import annotations.
+"app/models.py" = ["UP006", "UP007", "UP035", "UP037"]
+
+[format]
+quote-style = "double"
+indent-style = "space"

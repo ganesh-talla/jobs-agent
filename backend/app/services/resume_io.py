@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from app.config import Settings, get_settings
 
 
-def read_base_resume_text(settings: Optional[Settings] = None, db: Any = None) -> str:
+def read_base_resume_text(settings: Settings | None = None, db: Any = None) -> str:
     """Return the active base resume text.
 
     Priority:
@@ -16,7 +15,9 @@ def read_base_resume_text(settings: Optional[Settings] = None, db: Any = None) -
     if db is not None:
         try:
             from sqlalchemy import select
+
             from app.models import UploadedResume
+
             row = db.scalars(select(UploadedResume).where(UploadedResume.id == 1)).first()
             if row and row.extracted_text:
                 return row.extracted_text

@@ -3,25 +3,25 @@
 Pure Python — uses ReportLab only (no system dependencies).
 Works identically on Windows, macOS, and Linux.
 """
+
 from __future__ import annotations
 
 import io
 import re
-from typing import List
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
 # ── Colour palette ────────────────────────────────────────────────────────────
-_ACCENT  = colors.HexColor("#4F52E0")   # indigo — section headers / rules
-_NAME    = colors.HexColor("#0f0f1a")   # near-black for the candidate's name
-_DARK    = colors.HexColor("#1c1c2e")   # job titles, bold labels
-_BODY    = colors.HexColor("#374151")   # body text
-_MUTED   = colors.HexColor("#6B7280")   # contact info, dates, locations
+_ACCENT = colors.HexColor("#4F52E0")  # indigo — section headers / rules
+_NAME = colors.HexColor("#0f0f1a")  # near-black for the candidate's name
+_DARK = colors.HexColor("#1c1c2e")  # job titles, bold labels
+_BODY = colors.HexColor("#374151")  # body text
+_MUTED = colors.HexColor("#6B7280")  # contact info, dates, locations
 
 
 # ── Style definitions ─────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ def _fmt(text: str) -> str:
     """Convert **bold** and *italic* markdown to ReportLab XML tags."""
     text = _esc(text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
-    text = re.sub(r"\*([^*]+?)\*",  r"<i>\1</i>", text)
+    text = re.sub(r"\*([^*]+?)\*", r"<i>\1</i>", text)
     return text
 
 
@@ -121,10 +121,10 @@ def markdown_to_pdf(markdown_text: str) -> bytes:
     )
 
     st = _build_styles()
-    story: List = []
+    story: list = []
 
     lines = markdown_text.splitlines()
-    last_h3_line = -99   # tracks proximity to the last ### heading (for meta detection)
+    last_h3_line = -99  # tracks proximity to the last ### heading (for meta detection)
 
     for idx, raw in enumerate(lines):
         line = raw.strip()
@@ -143,9 +143,7 @@ def markdown_to_pdf(markdown_text: str) -> bytes:
         if line.startswith("## "):
             heading = line[3:].strip().upper()
             story.append(Paragraph(_esc(heading), st["section"]))
-            story.append(HRFlowable(
-                width="100%", thickness=0.6, color=_ACCENT, spaceAfter=4
-            ))
+            story.append(HRFlowable(width="100%", thickness=0.6, color=_ACCENT, spaceAfter=4))
             continue
 
         # ── H3 — job / school title ───────────────────────────────────────────

@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.deps import verify_optional_api_token
 from app.models import UploadedResume
 
 logger = logging.getLogger(__name__)
@@ -98,7 +97,9 @@ async def upload_resume(
     db.commit()
     logger.info(
         "resume_uploaded | filename=%s | chars=%s | path=%s",
-        file.filename, len(extracted), rel_path,
+        file.filename,
+        len(extracted),
+        rel_path,
     )
     logger.debug("resume_extracted_text | filename=%s |\n%s", file.filename, extracted)
 

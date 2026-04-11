@@ -1,7 +1,7 @@
 """Tests for app.services.paths."""
+
 from __future__ import annotations
 
-import pytest
 from unittest.mock import MagicMock
 
 from app.services.paths import _slug, ensure_tailored_dir, tailored_resume_path
