@@ -1,0 +1,43 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  review:
+    name: AI Code Review
+    # Run on PRs, or when someone comments "@claude" on a PR
+    if: |
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request != null &&
+       contains(github.event.comment.body, '@claude'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # needed to post review comments
+
+    steps:
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--model claude-sonnet-4-6 --max-turns 5"
+          prompt: |
+            Review this pull request for the Jobs Agent backend (FastAPI + SQLAlchemy + React).
+
+            Focus on:
+            1. **Correctness** — logic errors, off-by-one, wrong SQL queries, broken async patterns
+            2. **Security** — SQL injection, path traversal (check repo_root validation), unvalidated inputs, exposed secrets
+            3. **Test coverage** — are new endpoints or services covered by tests in backend/tests/?
+            4. **LLM integration** — confirm Ollama uses instructor.Mode.JSON, not Mode.TOOLS
+            5. **Breaking changes** — Alembic migrations present when models change?
+
+            Post inline comments on specific lines where issues are found.
+            Summarise findings in a top-level review comment.
+            If everything looks good, say so clearly.
