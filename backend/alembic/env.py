@@ -14,8 +14,9 @@ from app.database import Base  # noqa: E402
 from app import models  # noqa: F401, E402
 
 config = context.config
+# Do not reset loggers created by the FastAPI app (uvicorn + our `app` tree).
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

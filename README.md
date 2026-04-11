@@ -8,7 +8,32 @@ This repository does **not** implement LinkedIn scraping. Use the checked-in **J
 
 - **Python 3.9+** (tested with 3.9)
 - **Node.js 20+** and **npm** (for the React UI)
-- **OpenAI API key** for tiering and tailoring (`OPENAI_API_KEY`)
+- **OpenAI API key** for tiering and tailoring (`OPENAI_API_KEY`), **or** a local **OpenAI-compatible** server (see below).
+
+## Local LLM (Gemma, Ollama, LM Studio, vLLM)
+
+The backend uses the **OpenAI Python SDK** with an optional **`OPENAI_BASE_URL`**, so any server that implements **`/v1/chat/completions`** the same way can work.
+
+1. Run your local stack (examples):
+   - **Ollama:** `ollama serve` then `ollama pull gemma2` (or another Gemma-tagged model; use the exact name `ollama list` shows).
+   - **LM Studio:** start the local server (often port **1234**).
+2. In **`backend/.env`** set for example:
+
+```env
+OPENAI_BASE_URL=http://127.0.0.1:11434/v1
+OPENAI_MODEL=gemma2:2b
+OPENAI_API_KEY=not-needed
+```
+
+3. If **tiering** fails with an error about **`response_format`** / **JSON mode**, set:
+
+```env
+OPENAI_USE_JSON_OBJECT=false
+```
+
+The prompt already asks for JSON-only; disabling `json_object` helps many local models (including smaller Gemma weights).
+
+**Caveats:** quality and JSON reliability vary vs cloud models; you need enough **RAM/VRAM** for the chosen weight. Tailoring does not use `response_format`, so it usually works if chat completions work at all.
 
 ## Quick start
 
@@ -57,6 +82,24 @@ If you set `API_TOKEN` in the backend `.env`, paste the same token in the UI (�
 | `POST` | `/api/jobs/{id}/score` | Cloud LLM tier + rationale (requires `OPENAI_API_KEY`) |
 | `POST` | `/api/jobs/{id}/tailor` | Cloud LLM one-page Markdown; writes `data/tailored/…` |
 | `GET` | `/api/jobs/{id}/tailored-download` | Download tailored Markdown file |
+
+## Backend logging and token usage
+
+When you run **`uvicorn`** in a terminal, you should see:
+
+- **`http |`** lines for each request (method, path, status, duration).
+- **`llm_score_request` / `llm_tailor_request`** — model id, prompt hash prefix, input character sizes.
+- **`openai_usage |`** — **`prompt_tokens`**, **`completion_tokens`**, **`total_tokens`** from OpenAI’s response (when the API returns usage).
+- **`llm_score_raw_preview`** — first ~800 characters of the model’s JSON text (tiering).
+- **`llm_tailor_output`** — character count and a short preview of the tailored Markdown.
+
+Set **`LOG_LEVEL=DEBUG`** in `backend/.env` (field `log_level` in settings) for more verbose logging from libraries (often noisy). Default is **`INFO`**.
+
+**If you only see startup lines:** application logs use the **`app.*`** loggers with a dedicated stderr handler. After you see `Migrations complete — API ready`, trigger **`GET /health`** or use the UI — you should see **`http | GET /health | 200 | …ms`**. LLM lines appear only after **Score** or **Tailor**.
+
+With **`uvicorn --reload`**, the **worker** process prints app logs; if output looks stuck after Alembic, wait for **`Migrations complete — API ready`** or check the terminal for a migration error.
+
+To persist usage per job in the database (not just logs), that would be a small follow-up: store `usage` JSON on `job_scores` / `resume_versions` when recording each LLM call.
 
 ## Security notes (local POC)
 

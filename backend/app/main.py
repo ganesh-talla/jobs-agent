@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,10 +9,16 @@ from alembic import command
 from alembic.config import Config
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.requests import Request
 
 from app.config import get_settings
 from app.deps import verify_optional_api_token
+from app.logging_setup import configure_logging
 from app.routers import jobs
+
+_settings_init = get_settings()
+configure_logging(level=getattr(logging, _settings_init.log_level.upper(), logging.INFO))
+logger = logging.getLogger(__name__)
 
 
 def _run_migrations() -> None:
@@ -23,11 +31,30 @@ def _run_migrations() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    _run_migrations()
+    logger.info("Starting Jobs Agent API (running Alembic migrations)")
+    try:
+        _run_migrations()
+    except Exception:
+        logger.exception("Alembic migration failed")
+        raise
+    # Alembic's fileConfig() can reconfigure logging; restore our handlers.
+    configure_logging(level=getattr(logging, get_settings().log_level.upper(), logging.INFO))
+    logger.info("Migrations complete — API ready")
     yield
+    logger.info("Shutting down Jobs Agent API")
 
 
 app = FastAPI(title="Jobs Agent API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - start) * 1000
+    logger.info("http | %s %s | %s | %.1fms", request.method, request.url.path, response.status_code, ms)
+    return response
+
 
 _settings = get_settings()
 _origins = [o.strip() for o in _settings.cors_origins.split(",") if o.strip()]

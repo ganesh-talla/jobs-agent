@@ -17,8 +17,13 @@ class Settings(BaseSettings):
     tailored_dir: str = "data/tailored"
     api_token: Optional[str] = None
     openai_api_key: Optional[str] = None
+    # OpenAI-compatible servers (Ollama, LM Studio, vLLM, etc.): e.g. http://127.0.0.1:11434/v1
+    openai_base_url: Optional[str] = None
     openai_model: str = "gpt-4o-mini"
+    # Many local stacks do not support response_format json_object; set false for Gemma/Ollama if scoring fails.
+    openai_use_json_object: bool = True
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    log_level: str = "INFO"
 
 
 def get_settings() -> Settings:
