@@ -2,8 +2,7 @@ const apiBase = "";
 
 function headers(extra = {}) {
   const h = { ...extra };
-  // lgtm[js/clear-text-storage-of-sensitive-data] — personal local-only tool; token never leaves the user's own machine
-  const token = window.localStorage.getItem("jobs_agent_api_token"); // lgtm[js/clear-text-storage-of-sensitive-data]
+  const token = window.localStorage.getItem("jobs_agent_api_token");
   if (token) {
     h.Authorization = `Bearer ${token}`;
   }
